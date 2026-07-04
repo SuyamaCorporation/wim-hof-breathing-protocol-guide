@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ウィム・ホフ 呼吸法 プロトコル ガイド</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;700&display=swap');
+  body { font-family: 'Noto Sans JP', sans-serif; }
+  .breathing-circle {
+    transition: transform 1.5s ease-in-out, box-shadow 1.5s ease-in-out;
+  }
+  .breathing-circle.inhale {
+    transform: scale(1.35);
+    box-shadow: 0 0 60px 20px rgba(99,179,237,0.6);
+  }
+  .breathing-circle.exhale {
+    transform: scale(0.85);
+    box-shadow: 0 0 20px 5px rgba(99,179,237,0.2);
+  }
+  .breathing-circle.hold {
+    transform: scale(1.1);
+    box-shadow: 0 0 80px 30px rgba(246,173,85,0.5);
+  }
+  .phase-text {
+    transition: opacity 0.5s ease;
+  }
+  canvas { display: block; }
+</style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen">
+
+<div id="app" class="max-w-2xl mx-auto px-4 py-8">
+  <!-- Header -->
+  <div class="text-center mb-8">
+    <h1 class="text-3xl font-bold text-blue-300 mb-2">🌬️ ウィム・ホフ 呼吸法</h1>
+    <p class="text-gray-400 text-sm">3ラウンドの深呼吸プロトコル</p>
+  </div>
+
+  <!-- Screen: Start -->
+  <div id="screen-start">
+    <div class="bg-gray-800 rounded-2xl p-6 mb-6">
+      <h2 class="text-xl font-bold mb-4 text-blue-200">プロトコル概要</h2>
+      <div class="space-y-3 text-sm text-gray-300">
+        <div class="flex items-start gap-3">
+          <span class="text-blue-400 font-bold min-w-6">1.</span>
+          <span>深呼吸 30〜40回（リズミカルに吸って吐く）</span>
+        </div>
+        <div class="flex items-start gap-3">
+          <span class="text-orange-400 font-bold min-w-6">2.</span>
+          <span>息止め（完全に吐き切った後、自然に止める）</span>
+        </div>
+        <div class="flex items-start gap-3">
+          <span class="text-green-400 font-bold min-w-6">3.</span>
+          <span>回復呼吸（深く吸って15秒保持）</span>
+        </div>
+        <div class="flex items-start gap-3">
+          <span class="text-purple-400 font-bold min-w-6">↩</span>
+          <span>3ラウンド繰り返す</span>
+        </div>
+      </div>
+    </div>
+    <div class="bg-yellow-900/30 border border-yellow-600/50 rounded-xl p-4 mb-6 text-sm text-yellow-200">
+      ⚠️ <strong>注意:</strong> 運転中・水中・立位では行わないでください。低血圧・心疾患の方は医師に相談してください。
+    </div>
+    <div class="flex gap-4 mb-6">
+      <div class="flex-1 bg-gray-800 rounded-xl p-4">
+        <label class="text-gray-400 text-xs mb-2 block">1ラウンドの呼吸回数</label>
+        <select id="breath-count" class="w-full bg-gray-700 text-white rounded-lg px-3 py-2 text-sm" aria-label="呼吸回数を選択">
+          <option value="30">30回</option>
+          <option value="35" selected>35回</option>
+          <option value="40">40回</option>
+        </select>
+      </div>
+      <div class="flex-1 bg-gray-800 rounded-xl p-4">
+        <label class="text-gray-400 text-xs mb-2 block">ラウンド数</label>
+        <select id="round-count" class="w-full bg-gray-700 text-white rounded-lg px-3 py-2 text-sm" aria-label="ラウンド数を選択">
+          <option value="2">2ラウンド</option>
+          <option value="3" selected>3ラウンド</option>
+          <option value="4">4ラウンド</option>
+        </select>
+      </div>
+    </div>
+    <button id="btn-start" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-4 rounded-2xl text-lg transition-colors" aria-label="セッションを開始">
+      セッション開始
+    </button>
+    <button id="btn-history" class="w-full mt-3 bg-gray-700 hover:bg-gray-600 text-gray-300 font-medium py-3 rounded-2xl text-sm transition-colors" aria-label="セッション履歴を表示">
+      📊 セッション履歴を見る
+    </button>
+  </div>
+
+  <!-- Screen: Session -->
+  <div id="screen-session" class="hidden">
+    <!-- Round indicator -->
+    <div class="flex justify-center gap-3 mb-6" id="round-indicators"></div>
+
+    <!-- Phase label -->
+    <div class="text-center mb-4">
+      <span id="phase-label" class="text-lg font-medium text-gray-300 phase-text">準備</span>
+    </div>
+
+    <!-- Breathing circle -->
+    <div class="flex justify-center mb-6">
+      <div id="breath-circle" class="breathing-circle w-48 h-48 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 flex flex-col items-center justify-center cursor-pointer select-none"
+           role="button" tabindex="0" aria-label="息止め中はクリックして解除">
+        <span id="circle-count" class="text-4xl font-bold text-white">0</span>
+        <span id="circle-sub" class="text-sm text-blue-200 mt-1">回</span>
+      </div>
+    </div>
+
+    <!-- Progress bar -->
+    <div class="w-full bg-gray-700 rounded-full h-2 mb-6">
+      <div id="progress-bar" class="bg-blue-500 h-2 rounded-full transition-all duration-300" style="width:0%"></div>
+    </div>
+
+    <!-- Instruction -->
+    <div id="instruction-box" class="bg-gray-800 rounded-xl p-4 mb-6 text-center">
+      <p id="instruction-text" class="text-gray-300 text-sm">スタートボタンを押してください</p>
+    </div>
+
+    <!-- Buttons -->
+    <div class="flex gap-3">
+      <button id="btn-action" class="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-xl transition-colors" aria-label="アクションボタン">
+        スタート
+      </button>
+      <button id="btn-stop-session" class="bg-gray-700 hover:bg-gray-600 text-gray-300 font-medium px-4 py-3 rounded-xl transition-colors" aria-label="セッションを中断">
+        中断
+      </button>
+    </div>
+  </div>
+
+  <!-- Screen: Hold -->
+  <div id="screen-hold" class="hidden">
+    <div class="text-center mb-4">
+      <p class="text-orange-300 font-bold text-lg">息止め中 — ラウンド <span id="hold-round-num">1</span></p>
+    </div>
+    <div class="flex justify-center mb-6">
+      <div id="hold-circle" class="breathing-circle hold w-56 h-56 rounded-full bg-gradient-to-br from-orange-500 to-red-600 flex flex-col items-center justify-center select-none">
+        <span id="hold-timer" class="text-5xl font-bold text-white">0:00</span>
+        <span class="text-orange-200 text-sm mt-2">息止め時間</span>
+      </div>
+    </div>
+    <p class="text-center text-gray-400 text-sm mb-6">苦しくなったら下のボタンを押してください</p>
+    <button id="btn-release-hold" class="w-full bg-orange-600 hover:bg-orange-500 text-white font-bold py-4 rounded-2xl text-lg transition-colors" aria-label="息止めを解除して回復呼吸へ">
+      息を吸う（回復呼吸へ）
+    </button>
+  </div>
+
+  <!-- Screen: Recovery -->
+  <div id="screen-recovery" class="hidden">
+    <div class="text-center mb-4">
+      <p class="text-green-300 font-bold text-lg">回復呼吸 — 深く吸って</p>
+    </div>
+    <div class="flex justify-center mb-6">
+      <div id="recovery-circle" class="w-48 h-48 rounded-full bg-gradient-to-br from-green-500 to-teal-600 flex flex-col items-center justify-center">
+        <span id="recovery-timer" class="text-4xl font-bold text-white">15</span>
+        <span class="text-green-200 text-sm mt-2">秒間保持</span>
+      </div>
+    </div>
+    <p class="text-center text-gray-300 text-sm">深く吸い込み、15秒間保持してください</p>
+  </div>
+
+  <!-- Screen: Feedback -->
+  <div id="screen-feedback" class="hidden">
+    <h2 class="text-xl font-bold text-center mb-6 text-green-300">✅ 全ラウンド完了！</h2>
+    <div class="bg-gray-800 rounded-2xl p-5 mb-6">
+      <h3 class="font-bold mb-4 text-blue-200">息止め時間（ラウンド別）</h3>
+      <canvas id="chart-hold" width="400" height="180" aria-label="息止め時間グラフ"></canvas>
+    </div>
+    <div class="bg-gray-800 rounded-2xl p-5 mb-6">
+      <h3 class="font-bold mb-4 text-purple-200">セッション後の感覚を記録</h3>
+      <div class="space-y-4" id="sensation-inputs"></div>
+    </div>
+    <button id="btn-save-session" class="w-full bg-green-600 hover:bg-green-500 text-white font-bold py-4 rounded-2xl text-lg mb-3 transition-colors" aria-label="セッションを保存">
+      セッションを保存
+    </button>
+    <button id="btn-restart" class="w-full bg-gray-700 hover:bg-gray-600 text-gray-300 font-medium py-3 rounded-2xl transition-colors" aria-label="ホームに戻る">
+      ホームへ戻る
+    </button>
+  </div>
+
+  <!-- Screen: History -->
+  <div id="screen-history" class="hidden">
+    <div class="flex items-center gap-3 mb-6">
+      <button id="btn-back-history" class="text-gray-400 hover:text-white" aria-label="戻る">← 戻る</button>
+      <h2 class="text-xl font-bold text-blue-200">セッション履歴</h2>
+    </div>
+    <div id="history-list" class="space-y-4"></div>
+    <div id="history-empty" class="text-center text-gray-500 py-12">まだ履歴がありません</div>
+  </div>
+</div>
+
+<script>
+const state = {
+  phase: 'idle', // idle, breathing, hold, recovery, feedback
+  round: 0,
+  totalRounds: 3,
+  breathCount: 35,
+  currentBreath: 0,
+  breathDir: 'inhale',
+  holdSeconds: [],
+  currentHoldStart: null,
+  holdInterval: null,
+  breathInterval: null,
+  recoveryInterval: null,
+  recoveryTimer: 15,
+  sessions: JSON.parse(localStorage.getItem('wim_sessions') || '[]'),
+};
+
+const sensations = [
+  { id: 'tingling', label: 'ピリピリ感', icon: '⚡' },
+  { id: 'warmth', label: '温かさ', icon: '🔥' },
+  { id: 'lighthead', label: '頭が軽い感覚', icon: '💫' },
+];
+
+function showScreen(name) {
+  ['start','session','hold','recovery','feedback','history'].forEach(s => {
+    document.getElementById(`screen-${s}`).classList.add('hidden');
+  });
+  document.getElementById(`screen-${name}`).classList.remove('hidden');
+}
+
+function updateRoundIndicators() {
+  const container = document.getElementById('round-indicators');
+  container.innerHTML = '';
+  for (let i = 0; i < state.totalRounds; i++) {
+    const dot = document.createElement('div');
+    dot.className = `w-4 h-4 rounded-full ${i < state.round ? 'bg-blue-500' : i === state.round ? 'bg-blue-300 ring-2 ring-blue-400' : 'bg-gray-600'}`;
+    container.appendChild(dot);
+  }
+  const label = document.createElement('span');
+  label.className = 'text-gray-400 text-sm ml-2';
+  label.textContent = `ラウンド ${state.round + 1} / ${state.totalRounds}`;
+  container.appendChild(label);
+}
+
+function startBreathing() {
+  state.phase = 'breathing';
+  state.currentBreath = 0;
+  state.breathDir = 'inhale';
+  updateRoundIndicators();
+  document.getElementById('btn-action').textContent = '停止';
+  document.getElementById('instruction-text').textContent = '鼻から大きく吸って、口からゆっくり吐いてください';
+
+  const circle = document.getElementById('breath-circle');
+  const countEl = document.getElementById('circle-count');
+  const subEl = document.getElementById('circle-sub');
+  const progressBar = document.getElementById('progress-bar');
+  const phaseLabel = document.getElementById('phase-label');
+
+  circle.classList.remove('inhale','exhale','hold');
+  circle.classList.add('inhale');
+  phaseLabel.textContent = '吸う';
+
+  state.breathInterval = setInterval(() => {
+    if (state.breathDir === 'inhale') {
+      state.breathDir = 'exhale';
+      circle.classList.remove('inhale');
+      circle.classList.add('exhale');
+      phaseLabel.textContent = '吐く';
+    } else {
+      state.breathDir = 'inhale';
+      state.currentBreath++;
+      circle.classList.remove('exhale');
+      circle.classList.add('inhale');
+      phaseLabel.textContent = '吸う';
+    }
+    countEl.textContent = state.currentBreath;
+    progressBar.style.width = `${(state.currentBreath / state.breathCount) * 100}%`;
+
+    if (state.currentBreath >= state.breathCount) {
+      clearInterval(state.breathInterval);
+      setTimeout(startHold, 500);
+    }
+  }, 1500);
+}
+
+function startHold() {
+  state.phase = 'hold';
+  state.currentHoldStart = Date.now();
+  document.getElementById('hold-round-num').textContent = state.round + 1;
+  showScreen('hold');
+  const holdCircle = document.getElementById('hold-circle');
+  holdCircle.classList.add('hold');
+
+  state.holdInterval = setInterval(() => {
+    const elapsed = Math.floor((Date.now() - state.currentHoldStart) / 1000);
+    const m = Math.floor(elapsed / 60);
+    const s = elapsed % 60;
+    document.getElementById('hold-timer').textContent = `${m}:${s.toString().padStart(2,'0')}`;
+  }, 250);
+}
+
+function endHold() {
+  clearInterval(state.holdInterval);
+  const elapsed = Math.floor((Date.now() - state.currentHoldStart) / 1000);
+  state.holdSeconds.push(elapsed);
+  startRecovery();
+}
+
+function startRecovery() {
+  state.phase = 'recovery';
+  state.recoveryTimer = 15;
+  showScreen('recovery');
+  document.getElementById('recovery-timer').textContent = '15';
+
+  state.recoveryInterval = setInterval(() => {
+    state.recoveryTimer--;
+    document.getElementById('recovery-timer').textContent = state.recoveryTimer;
+    if (state.recoveryTimer <= 0) {
+      clearInterval(state.recoveryInterval);
+      state.round++;
+      if (state.round >= state.totalRounds) {
+        showFeedback();
+      } else {
+        showScreen('session');
+        startBreathing();
+      }
+    }
+  }, 1000);
+}
+
+function showFeedback() {
+  state.phase = 'feedback';
+  showScreen('feedback');
+  drawChart();
+  buildSensationInputs();
+}
+
+function drawChart() {
+  const canvas = document.getElementById('chart-hold');
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = canvas.offsetWidth * dpr || 400 * dpr;
+  canvas.height = 180 * dpr;
+  ctx.scale(dpr, dpr);
+  const w = canvas.offsetWidth || 400;
+  const h = 180;
+  ctx.clearRect(0, 0, w, h);
+
+  const maxVal = Math.max(...state.holdSeconds, 30);
+  const barW = Math.min(80, (w - 60) / state.holdSeconds.length - 20);
+  const spacing = (w - 40) / state.holdSeconds.length;
+
+  state.holdSeconds.forEach((sec, i) => {
+    const barH = (sec / maxVal) * (h - 50);
+    const x = 20 + i * spacing + spacing / 2 - barW / 2;
+    const y = h - 30 - barH;
+
+    const grad = ctx.createLinearGradient(0, y, 0, h - 30);
+    grad.addColorStop(0, '#f6ad55');
+    grad.addColorStop(1, '#ed8936');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.roundRect(x, y, barW, barH, 4);
+    ctx.fill();
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'center';
+    const m = Math.floor(sec / 60), s = sec % 60;
+    ctx.fillText(`${m}:${s.toString().padStart(2,'0')}`, x + barW / 2, y - 6);
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '12px sans-serif';
+    ctx.fillText(`R${i + 1}`, x + barW / 2, h - 10);
+  });
+}
+
+function buildSensationInputs() {
+  const container = document.getElementById('sensation-inputs');
+  container.innerHTML = '';
+  sensations.forEach(s => {
+    const div = document.createElement('div');
+    div.className = 'flex items-center justify-between';
+    div.innerHTML = `
+      <span class="text-gray-300 text-sm">${s.icon} ${s.label}</span>
+      <div class="flex gap-2" role="group" aria-label="${s.label}の強度">
+        ${[1,2,3,4,5].map(v => `
+          <button class="sensation-btn w-8 h-8 rounded-full border-2 border-gray-600 text-xs text-gray-400 hover:border-blue-400 hover:text-blue-300 transition-colors"
+                  data-id="${s.id}" data-val="${v}" aria-label="${s.label} ${v}">${v}</button>
+        `).join('')}
+      </div>`;
+    container.appendChild(div);
+  });
+
+  container.addEventListener('click', e => {
+    const btn = e.target.closest('.sensation-btn');
+    if (!btn) return;
+    const id = btn.dataset.id;
+    const val = btn.dataset.val;
+    container.querySelectorAll(`[data-id="${id}"]`).forEach(b => {
+      b.classList.remove('border-blue-400','text-blue-300','bg-blue-900/30');
+      b.classList.add('border-gray-600','text-gray-400');
+    });
+    btn.classList.remove('border-gray-600','text-gray-400');
+    btn.classList.add('border-blue-400','text-blue-300','bg-blue-900/30');
+    btn.dataset.selected = '1';
+  });
+}
+
+function getSensationValues() {
+  const vals = {};
+  sensations.forEach(s => {
+    const sel = document.querySelector(`.sensation-btn[data-id="${s.id}"][data-selected="1"]`);
+    vals[s.id] = sel ? parseInt(sel.dataset.val) : 0;
+  });
+  return vals;
+}
+
+function saveSession() {
+  const session = {
+    date: new Date().toISOString(),
+    rounds: state.totalRounds,
+    breathCount: state.breathCount,
+    holdSeconds: [...state.holdSeconds],
+    sensations: getSensationValues(),
+  };
+  state.sessions.unshift(session);
+  if (state.sessions.length > 50) state.sessions.pop();
+  localStorage.setItem('wim_sessions', JSON.stringify(state.sessions));
+  showScreen('start');
+  resetState();
+}
+
+function resetState() {
+  clearInterval(state.holdInterval);
+  clearInterval(state.breathInterval);
+  clearInterval(state.recoveryInterval);
+  state.phase = 'idle';
+  state.round = 0;
+  state.currentBreath = 0;
+  state.holdSeconds = [];
+}
+
+function showHistory() {
+  showScreen('history');
+  const list = document.getElementById('history-list');
+  const empty = document.getElementById('history-empty');
+  list.innerHTML = '';
+
+  if (state.sessions.length === 0) {
+    empty.classList.remove('hidden');
+    return;
+  }
+  empty.classList.add('hidden');
+
+  state.sessions.forEach((sess, i) => {
+    const d = new Date(sess.date);
+    const dateStr = `${d.getFullYear()}/${(d.getMonth()+1).toString().padStart(2,'0')}/${d.getDate().toString().padStart(2,'0')} ${d.getHours().toString().padStart(2,'0')}:${d.getMinutes().toString().padStart(2,'0')}`;
+    const holdStr = sess.holdSeconds.map((s, ri) => {
+      const m = Math.floor(s/60), sec = s%60;
+      return `R${ri+1}: ${m}:${sec.toString().padStart(2,'0')}`;
+    }).join(' / ');
+    const avgHold = Math.round(sess.holdSeconds.reduce((a,b) => a+b, 0) / sess.holdSeconds.length);
+    const avgM = Math.floor(avgHold/60), avgS = avgHold%60;
+
+    const div = document.createElement('div');
+    div.className = 'bg-gray-800 rounded-xl p-4';
+    div.innerHTML = `
+      <div class="flex justify-between items-start mb-2">
+        <span class="text-sm text-gray-400">${dateStr}</span>
+        <span class="text-xs bg-blue-900/50 text-blue-300 px-2 py-1 rounded-full">${sess.rounds}ラウンド</span>
+      </div>
+      <p class="text-sm text-orange-300 mb-1">息止め: ${holdStr}</p>
+      <p class="text-xs text-gray-400">平均息止め: ${avgM}:${avgS.toString().padStart(2,'0')}</p>
+    `;
+    list.appendChild(div);
+  });
+}
+
+// Event listeners
+document.getElementById('btn-start').addEventListener('click', () => {
+  state.totalRounds = parseInt(document.getElementById('round-count').value);
+  state.breathCount = parseInt(document.getElementById('breath-count').value);
+  state.round = 0;
+  state.holdSeconds = [];
+  showScreen('session');
+  updateRoundIndicators();
+  document.getElementById('phase-label').textContent = '準備';
+  document.getElementById('circle-count').textContent = '0';
+  document.getElementById('instruction-text').textContent = 'スタートボタンを押してください';
+  document.getElementById('progress-bar').style.width = '0%';
+  document.getElementById('btn-action').textContent = 'スタート';
+});
+
+document.getElementById('btn-action').addEventListener('click', () => {
+  if (state.phase === 'idle' || state.phase === 'feedback') {
+    startBreathing();
+  }
+});
+
+document.getElementById('btn-stop-session').addEventListener('click', () => {
+  resetState();
+  showScreen('start');
+});
+
+document.getElementById('btn-release-hold').addEventListener('click', endHold);
+
+document.getElementById('btn-save-session').addEventListener('click', saveSession);
+
+document.getElementById('btn-restart').addEventListener('click', () => {
+  resetState();
+  showScreen('start');
+});
+
+document.getElementById('btn-history').addEventListener('click', showHistory);
+
+document.getElementById('btn-back-history').addEventListener('click', () => showScreen('start'));
+
+// Keyboard support for hold screen
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space' && state.phase === 'hold') {
+    e.preventDefault();
+    endHold();
+  }
+});
+</script>
+</body>
+</html>
